@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Choose Your AI Tutor - Select Subject</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="select-container">
+    <div class="select-header">
+      <h2>Choose Your AI Tutor</h2>
+      <p>Select a subject to start your personalized learning journey</p>
+    </div>
+    
+    <div class="card-grid">
+      <div class="card" onclick="chooseTutor('maths', 'avatar_math.png')" data-subject="maths">
+        <div class="card-icon">📐</div>
+        <img src="/static/avatars/amira.png" alt="Math Tutor" />
+        <div class="card-content">
+          <h3>Mathematics</h3>
+          <p>Master problem-solving with step-by-step guidance and interactive examples</p>
+          <div class="card-features">
+            <span class="feature-tag">Algebra</span>
+            <span class="feature-tag">Calculus</span>
+            <span class="feature-tag">Geometry</span>
+          </div>
+        </div>
+        <div class="card-overlay">
+          <span>Start Learning</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+        </div>
+      </div>
+      
+      <div class="card" onclick="chooseTutor('science', 'avatar_science.png')" data-subject="science">
+        <div class="card-icon">🔬</div>
+        <img src="/static/avatars/jaward.png" alt="Science Tutor" />
+        <div class="card-content">
+          <h3>Science</h3>
+          <p>Explore the wonders of science with real-world examples and experiments</p>
+          <div class="card-features">
+            <span class="feature-tag">Physics</span>
+            <span class="feature-tag">Chemistry</span>
+            <span class="feature-tag">Biology</span>
+          </div>
+        </div>
+        <div class="card-overlay">
+          <span>Start Learning</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+        </div>
+      </div>
+      
+      <div class="card" onclick="chooseTutor('history', 'avatar_history.png')" data-subject="history">
+        <div class="card-icon">🌍</div>
+        <img src="/static/avatars/sonia.png" alt="History Tutor" />
+        <div class="card-content">
+          <h3>History</h3>
+          <p>Journey through time with engaging stories and historical context</p>
+          <div class="card-features">
+            <span class="feature-tag">World History</span>
+            <span class="feature-tag">Ancient Civilizations</span>
+            <span class="feature-tag">Modern Events</span>
+          </div>
+        </div>
+        <div class="card-overlay">
+          <span>Start Learning</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+    
+    <div class="back-button">
+      <a href="/" class="back-link">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M19 12H5M12 19l-7-7 7-7"/>
+        </svg>
+        Back to Home
+      </a>
+    </div>
+  </div>
+
+  <script>
+    function chooseTutor(subject, avatar) {
+      // Add loading state
+      const card = event.currentTarget;
+      card.classList.add('loading');
+      
+      // Store selection
+      localStorage.setItem("subject", subject);
+      localStorage.setItem("avatar", avatar);
+      
+      // Navigate after a short delay for visual feedback
+      setTimeout(() => {
+        window.location.href = "/room";
+      }, 300);
+    }
+    
+    // Add hover effects
+    document.addEventListener('DOMContentLoaded', function() {
+      const cards = document.querySelectorAll('.card');
+      cards.forEach(card => {
+        card.addEventListener('mouseenter', function() {
+          this.style.transform = 'translateY(-12px) scale(1.02)';
+        });
+        
+        card.addEventListener('mouseleave', function() {
+          this.style.transform = 'translateY(0) scale(1)';
+        });
+      });
+    });
+  </script>
+</body>
+</html>

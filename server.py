@@ -1,17 +1,24 @@
 import os
 import uuid
 import re
+import requests
 import google.generativeai as genai
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
+import uvicorn
 
 # --- Initialization ---
 load_dotenv()
 app = FastAPI()
+
+# --- Static Files and HTML Serving ---
+app.mount("/static", StaticFiles(directory="static"), name="static")
+templates = Jinja2Templates(directory="templates")
 
 # --- Configuration ---
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
@@ -39,21 +46,39 @@ SESSIONS = {}  # {session_id: {"content_lines": [], "pointer": 0}}
 # --- Pydantic Models for Request Validation ---
 class TopicRequest(BaseModel):
     topic: str
+    subject: str | None = None
 
 
 class QuestionRequest(BaseModel):
     question: str
 
 
-# --- Static Files and HTML Serving ---
-app.mount("/static", StaticFiles(directory="static"), name="static")
 
+@app.get("/d-id_avatars")
+async def get_did_avatars(limit: int = 20):
+    # Call D-ID get avatars endpoint
+    url = "https://api.d-id.com/avatars"
+    params = {"limit": limit}
+    headers = {
+        "Authorization": f"Basic {DID_API_KEY}",
+        "Content-Type": "application/json"
+    }
+    resp = requests.get(url, headers=headers, params=params)
+    data = resp.json()
+    # Return to frontend
+    return data
 
 @app.get("/", response_class=HTMLResponse)
-async def index():
-    """Serves the main HTML page."""
-    with open("index.html", "r", encoding="utf-8") as f:
-        return f.read()
+async def home(request: Request):
+    return templates.TemplateResponse("home.html", {"request": request})
+
+@app.get("/select", response_class=HTMLResponse)
+async def select_page(request: Request):
+    return templates.TemplateResponse("select.html", {"request": request})
+
+@app.get("/room", response_class=HTMLResponse)
+async def room_page(request: Request):
+    return templates.TemplateResponse("room.html", {"request": request})
 
 
 # --- API Endpoints ---
@@ -65,6 +90,12 @@ async def get_config():
     return JSONResponse({"did_api_key": DID_API_KEY})
 
 
+SUBJECT_PROMPTS = {
+    "maths": "You are a math tutor. Explain step by step and include practice problems with solutions.",
+    "science": "You are a science tutor. Use real life examples and analogies.",
+    "history": "You are a history tutor. Teach using storytelling and chronological flow."
+}
+
 @app.post("/generate_content")
 async def generate_content(req: TopicRequest):
     """
@@ -73,10 +104,11 @@ async def generate_content(req: TopicRequest):
     3. Stores it in a new session.
     4. Returns the content and session ID to the frontend.
     """
+    subject = req.subject or "general"
+    base_prompt = SUBJECT_PROMPTS.get(subject, "You are a helpful tutor.")
+    prompt = f"{base_prompt}\n\nTopic: {req.topic}"
     topic = req.topic
     print(f"DEBUG: Received request to generate content for topic: '{topic}'")
-
-    prompt = f"Generate a beginner-friendly, concise, and clear educational explanation for the topic: {topic}. Explain it step-by-step."
 
     try:
         response = gemini_model.generate_content(prompt)
@@ -122,3 +154,6 @@ async def ask_question(req: QuestionRequest):
     except Exception as e:
         print(f"ERROR: Failed to get answer from Gemini. Details: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to get answer: {e}")
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="127.0.0.1", port=8000)

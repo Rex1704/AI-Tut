@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title id="subject-title">AI Tutor — Interactive Learning</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="room-container">
+    <header class="room-header">
+      <div class="header-content">
+        <h1 id="subject-title">Interactive AI Tutor</h1>
+        <div class="header-actions">
+          <button id="disconnect" class="disconnect-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+            </svg>
+            Disconnect
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="row">
+      <div id="left" class="video-section">
+        <div class="topic-section">
+          <div class="input-group">
+            <label for="topic">What would you like to learn about?</label>
+            <div class="input-wrapper">
+              <input id="topic" type="text" placeholder="e.g. Newton's laws, photosynthesis, World War II..." />
+              <button id="startLesson" class="start-btn">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="5,3 19,12 5,21"/>
+                </svg>
+                Start Lesson
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="video-container">
+          <video id="talking-video" autoplay playsinline></video>
+          <div class="video-overlay">
+            <div class="video-placeholder">
+              <div class="placeholder-icon">🎥</div>
+              <p>Your AI tutor will appear here</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="controls-section">
+          <div id="controls" class="lesson-controls">
+            <button id="playPause" class="control-btn primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="5,3 19,12 5,21"/>
+              </svg>
+              <span>Start</span>
+            </button>
+            <button id="prevLine" class="control-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="19,20 9,12 19,4"/>
+              </svg>
+              <span>Previous</span>
+            </button>
+            <button id="nextLine" class="control-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="5,4 15,12 5,20"/>
+              </svg>
+              <span>Next</span>
+            </button>
+            <div class="progress-info">
+              <span id="lineLabel">Ready to start</span>
+            </div>
+          </div>
+          
+          <div id="progress" class="progress-container">
+            <div class="progress-label">Lesson Progress</div>
+            <div class="progress-bar">
+              <div id="progressBar" class="progress-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="right" class="chat-section">
+        <div class="chat-header">
+          <h4>Chat & Q&A</h4>
+          <div class="chat-status">
+            <div class="status-indicator"></div>
+            <span>Ready</span>
+          </div>
+        </div>
+        
+        <div id="chat" class="chat-messages" aria-live="polite"></div>
+        
+        <div class="chat-input-section">
+          <div class="input-group">
+            <input id="question" type="text" placeholder="Ask your AI tutor anything..." />
+            <button id="askBtn" class="ask-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+              </svg>
+              Ask
+            </button>
+          </div>
+        </div>
+
+        <div class="session-info">
+          <div class="info-header">
+            <strong>Session Information</strong>
+          </div>
+          <div class="info-content">
+            <div class="info-item">
+              <span class="info-label">Session ID:</span>
+              <span id="sessionId" class="info-value">—</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Current Line:</span>
+              <span id="pointer" class="info-value">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script type="module" src="/static/script.js"></script>
+  <script type="module" src="/static/tutor.js"></script>
+  
+  <!-- Video overlay is now handled in script.js -->
+</body>
+</html>

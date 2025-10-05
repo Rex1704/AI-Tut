@@ -1,5 +1,5 @@
 // /static/tutor.js
-import { initializeDidApi, sendConnectionRequest, sendRenderRequest, sendDisconnectRequest } from './script.js';
+import { initializeDidApi, sendConnectionRequest, sendRenderRequest, sendDisconnectRequest, clearCurrentTimer } from './script.js';
 
 // --- UI Elements ---
 const startBtn = document.getElementById('startLesson');
@@ -25,9 +25,21 @@ let isPlaying = false;
 let isHandlingQuestion = false;
 
 let advanceTimer = null;
+let lineDelayTimer = null; // Timer for delay between lines
+const LINE_DELAY_MS = 2000; // 2 second delay between lines to prevent API overload
 
+const chosenSubject = localStorage.getItem("subject") || "general";
 const AVATAR_URL = "https://raw.githubusercontent.com/Jaykef/gradio-practice/main/jaward.png";
 const VOICE_ID = "en-US-JasonNeural";
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("subject-title").innerText =
+    `You are learning with the ${chosenSubject.toUpperCase()} Tutor`;
+});
+
+
+// When starting lesson:
+
 
 // --- Helper Functions ---
 function appendChat(cls, text) {
@@ -54,13 +66,15 @@ function updateUI() {
     askBtn.disabled = !sessionId;
 }
 
+
+
 // --- Backend API Calls ---
-async function generateContentFromServer(topic) {
-    appendChat('ai', 'Generating lesson content with Gemini... 🧠');
+async function generateContentFromServer(topic, subject) {
+    appendChat('ai', 'Generating lesson content with Gemini...');
     const res = await fetch('/generate_content', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic })
+        body: JSON.stringify({ topic, subject })
     });
     if (!res.ok) {
         const err = await res.json();
@@ -93,48 +107,57 @@ async function playCurrentLine() {
 
     const line = contentLines[pointer].trim();
     if (!line) {
-        if (isPlaying) advancePointer();
+        advancePointer(); // empty line → skip cleanly
         return;
     }
 
-    // Clear any timers if they still exist from the previous attempt
-    if (advanceTimer) clearTimeout(advanceTimer);
-
+    // Only append to chat when we're about to play this line
     appendChat('ai', line);
-    console.log(`Sending line ${pointer + 1} to D-ID...`);
+    console.log(`Playing line ${pointer + 1}: "${line.substring(0, 50)}..."`);
 
-    try {
-        // ACTION: Send the current line. We rely on script.js to call advancePointer()
-        // when the video element fires 'onended'.
-        await sendRenderRequest(line, VOICE_ID, false);
-
-        // The D-ID API request is complete, but the video playback is just starting.
-        // Execution now returns, waiting for the video.onended event via script.js.
-
-    } catch (e) {
-        console.error('D-ID render request failed:', e);
-        appendChat('ai', '[Error: Could not play audio for this line]');
-        pauseLesson();
+    // Add delay before sending to D-ID to prevent API overload
+    if (lineDelayTimer) {
+        clearTimeout(lineDelayTimer);
     }
+    
+    
+    lineDelayTimer = setTimeout(async () => {
+        try {
+            // Send to D-ID - video.onended will handle advancePointer()
+            await sendRenderRequest(line, VOICE_ID, false);
+        } catch (e) {
+            console.error('D-ID render request failed:', e);
+            appendChat('ai', '[Error: Could not play audio for this line]');
+            // Auto-advance on error to prevent getting stuck
+            advancePointer();
+        }
+    }, LINE_DELAY_MS);
 }
+
+
 export function advancePointer() {
-    if (isHandlingQuestion) return;
+    if (isHandlingQuestion) {
+        console.log('Skipping advancePointer - handling question');
+        return;
+    }
 
     if (pointer >= contentLines.length - 1) {
         isPlaying = false;
         updateUI();
-        appendChat('ai', '✨ Lesson complete! ✨');
+        appendChat('ai', ' Lesson complete!');
         return;
     }
 
     pointer++;
     updateUI();
+    console.log(`Advanced to line ${pointer + 1}`);
 
     if (isPlaying) {
-        console.log(`Auto-advancing to line ${pointer + 1}.`);
-        playCurrentLine();
+        console.log(`Auto-playing next line: ${pointer + 1}`);
+        playCurrentLine();   // <-- safe, only runs when previous video finished
     }
 }
+
 
 function retreatPointer() {
     pointer = Math.max(0, pointer - 1);
@@ -144,6 +167,11 @@ function retreatPointer() {
 
 function pauseLesson() {
     isPlaying = false;
+    clearCurrentTimer(); // Clear any pending auto-advance timers
+    if (lineDelayTimer) {
+        clearTimeout(lineDelayTimer);
+        lineDelayTimer = null;
+    }
     updateUI();
 }
 function resumeLesson() {
@@ -165,11 +193,10 @@ startBtn.onclick = async () => {
     
     try {
         // 1. Establish D-ID connection
-        appendChat('ai', 'Connecting to the AI tutor... 🎥');
+        appendChat('ai', 'Connecting to the AI tutor...');
         await sendConnectionRequest(AVATAR_URL);
 
-        // 2. Request content from our backend
-        const data = await generateContentFromServer(topic);
+        const data = await generateContentFromServer(topic, chosenSubject);
         sessionId = data.session_id;
         contentLines = data.content_lines;
         pointer = 0;
@@ -197,6 +224,7 @@ playPauseBtn.onclick = () => {
 
 prevBtn.onclick = () => {
     pauseLesson();
+    clearCurrentTimer(); // Clear any pending timers
     retreatPointer(); // This adjusts the 'pointer'
     // Play the new current line immediately
     playCurrentLine();
@@ -204,6 +232,7 @@ prevBtn.onclick = () => {
 
 nextBtn.onclick = () => {
     pauseLesson();
+    clearCurrentTimer(); // Clear any pending timers
     // Use the advancePointer logic directly but manually trigger play
     pointer = Math.min(contentLines.length - 1, pointer + 1);
     updateUI();
@@ -218,9 +247,10 @@ askBtn.onclick = async () => {
     isHandlingQuestion = true;
     const wasPlaying = isPlaying;
     pauseLesson(); // Pause lesson playback to give control to Q&A
+    clearCurrentTimer(); // Clear any pending auto-advance timers
 
     appendChat('user', question);
-    appendChat('ai', 'Thinking... 🤔');
+    appendChat('ai', 'Thinking...');
     questionInput.value = '';
     askBtn.disabled = true;
 
@@ -300,7 +330,7 @@ export function onUtteranceEnded(text) {
              // True lesson end
             isPlaying = false;
             updateUI();
-            appendChat('ai', '✨ Lesson complete! ✨');
+            appendChat('ai', ' Lesson complete!');
         }
     }
 }
@@ -326,26 +356,7 @@ export function onUtteranceEnded(text) {
 //    }
 //}
 
-// MANUAL Navigation (Prev/Next) is now complex and likely to break smooth streaming.
-// A simpler approach is to treat Prev/Next as a manual jump/restart:
-prevBtn.onclick = () => {
-    pauseLesson();
-    // To 'go back' we clear the queue and reset the pointer back one line block
-    // Assuming each queue push was 5 lines, we reset by 5 lines, or just one block for simplicity.
-    // This will cause a noticeable skip but is the simplest path.
-    pointer = Math.max(0, pointer - QUEUE_SIZE);
-    updateUI();
-
-    // Re-queue the next block after a short delay
-    setTimeout(() => {
-        // You would need a D-ID API call to clear the queue here (not implemented in script.js)
-        queueNextLines();
-        // Since we can't reliably pause/resume a continuous stream queue,
-        // we start playing again.
-        isPlaying = true;
-        updateUI();
-    }, 100);
-};
+// Remove duplicate prevBtn handler - using the one above
 
 //nextBtn.onclick = () => {
 //    pauseLesson();
@@ -362,57 +373,15 @@ prevBtn.onclick = () => {
 //};
 
 
-// ... (startBtn.onclick remains mostly the same, call resumeLesson at the end)
-
-askBtn.onclick = async () => {
-    const question = questionInput.value?.trim();
-    if (!question || isHandlingQuestion) return;
-
-    isHandlingQuestion = true;
-    const wasPlaying = isPlaying;
-
-    // Do NOT call pauseLesson, just pause auto-queueing
-    // We want the current utterance to finish, then the question to be inserted.
-
-    appendChat('user', question);
-    appendChat('ai', 'Thinking... 🤔');
-    questionInput.value = '';
-    askBtn.disabled = true;
-    pauseLesson();
-
-    try {
-        const response = await askQuestionOnServer(question);
-        const answer = response.answer;
-        appendChat('ai', answer);
-
-        // Speak the answer via D-ID. This will PREPEND to the existing queue!
-        // This is the correct way to interrupt in a continuous streaming setup.
-        await sendRenderRequest(answer, VOICE_ID, true); // The third argument 'isQuestionInterrupt' is new
-
-    } catch (err) {
-        console.error(err);
-        appendChat('ai', `Sorry, I couldn't get an answer: ${err.message}`);
-    } finally {
-        isHandlingQuestion = false;
-        askBtn.disabled = false;
-
-        if (wasPlaying) {
-             appendChat('ai', 'Resuming lesson flow...');
-             // ACTION: We must re-enable isPlaying.
-             isPlaying = true;
-             updateUI();
-             // When the Q&A video finishes, it will fire 'onended' in script.js,
-             // which calls advancePointer(), and because isPlaying is true,
-             // the lesson will automatically resume.
-        }
-    }
-    // ... (Q&A setup)
-    // Stop the current lesson line immediately
-};
+// Remove duplicate askBtn handler - using the one above
 
 disconnectBtn.onclick = async () => {
     await sendDisconnectRequest();
     pauseLesson();
+    if (lineDelayTimer) {
+        clearTimeout(lineDelayTimer);
+        lineDelayTimer = null;
+    }
     sessionId = null;
     contentLines = [];
     pointer = 0;
@@ -431,8 +400,38 @@ async function initialize() {
     } catch (error) {
         console.error('Failed to initialize API key:', error);
         appendChat('ai', 'Error: Could not connect to the backend to get configuration.');
+    } finally{
+        loadAvatarsDID();
     }
 }
+
+//async function loadAvatarsDID() {
+//  try {
+//    const res = await fetch("/d-id_avatars");
+//    const json = await res.json();
+//    const avatars = json.avatars || json;  // depending on structure
+//    const container = document.getElementById("persona-list");
+//    avatars.forEach(av => {
+//      const card = document.createElement("div");
+//      card.className = "avatar-card";
+//      card.innerHTML = `
+//        <img src="${av.thumbnail_url || av.image_url}" alt="${av.name}" class="w-32 h-32 mx-auto rounded-full mb-4">
+//        <h3>${av.name}</h3>
+//        <button onclick="selectAvatar('${av.id}', '${av.image_url}')">Use Avatar</button>
+//      `;
+//      container.appendChild(card);
+//    });
+//  } catch (e) {
+//    console.error("Failed to load avatars:", e);
+//  }
+//}
+
+function selectAvatar(avatar_id, avatar_image_url) {
+  // store this avatar choice (id and image_url) in local state or URL params
+  window.chosenAvatar = { avatar_id, avatar_image_url };
+  // maybe go to topic selection or room creation
+}
+
 
 // Initial UI state
 updateUI();
